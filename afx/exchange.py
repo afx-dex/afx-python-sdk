@@ -3,7 +3,10 @@ import time
 from afx.utils import protobuf
 from afx.utils.signing import (
     APPROVE_AGENT_TYPE,
+    APPROVE_AGENT_TO_BUILDER_TYPE,
     FAUCET_CLAIM_TYPE,
+    REGISTER_BUILDER_TYPE,
+    REVOKE_AGENT_TO_BUILDER_TYPE,
     WITHDRAW_TYPE,
     sign_agent_payload,
     sign_master_payload,
@@ -66,6 +69,47 @@ class ExchangeClient:
                 "nonce": nonce,
                 "expiryAfter": int(expiry_after or 0),
             },
+        )
+        return self._post(action, signature, nonce, expiry_after=expiry_after)
+
+    def register_builder(self, name, expiry_seconds=300, nonce=None, expiry_after=None):
+        nonce = self._nonce(nonce)
+        expiry_after = self._expiry_after(expiry_after, expiry_seconds)
+        action = {"type": "registerBuilder", "name": name, "dexChain": self._environment.dex_chain}
+        signature = sign_master_payload(
+            self._wallet, self._environment, "RegisterBuilder", REGISTER_BUILDER_TYPE,
+            {"dexChain": self._environment.dex_chain, "name": name, "nonce": nonce,
+             "expiryAfter": int(expiry_after or 0)},
+        )
+        return self._post(action, signature, nonce, expiry_after=expiry_after)
+
+    def approve_agent_to_builder(
+        self, builder, max_fee_rate, validity_seconds, agent_address=None,
+        expiry_seconds=300, nonce=None, expiry_after=None,
+    ):
+        nonce = self._nonce(nonce)
+        expiry_after = self._expiry_after(expiry_after, expiry_seconds)
+        agent_address = agent_address or self._wallet.agent_address
+        action = {"type": "approveAgentToBuilder", "agentAddress": agent_address,
+                  "builderAddress": builder, "maxFeeRate": str(max_fee_rate),
+                  "validitySeconds": int(validity_seconds), "dexChain": self._environment.dex_chain}
+        signature = sign_master_payload(
+            self._wallet, self._environment, "ApproveAgentToBuilder", APPROVE_AGENT_TO_BUILDER_TYPE,
+            {"dexChain": self._environment.dex_chain, "agentAddress": agent_address,
+             "builderAddress": builder, "maxFeeRate": str(max_fee_rate),
+             "validitySeconds": int(validity_seconds), "nonce": nonce,
+             "expiryAfter": int(expiry_after or 0)},
+        )
+        return self._post(action, signature, nonce, expiry_after=expiry_after)
+
+    def revoke_agent_to_builder(self, expiry_seconds=300, nonce=None, expiry_after=None):
+        nonce = self._nonce(nonce)
+        expiry_after = self._expiry_after(expiry_after, expiry_seconds)
+        action = {"type": "revokeAgentToBuilder", "dexChain": self._environment.dex_chain}
+        signature = sign_master_payload(
+            self._wallet, self._environment, "RevokeAgentToBuilder", REVOKE_AGENT_TO_BUILDER_TYPE,
+            {"dexChain": self._environment.dex_chain, "nonce": nonce,
+             "expiryAfter": int(expiry_after or 0)},
         )
         return self._post(action, signature, nonce, expiry_after=expiry_after)
 
@@ -160,6 +204,29 @@ class ExchangeClient:
             nonce=nonce,
             expiry_after=expiry_after,
             vault_address=vault_address,
+        )
+
+    def place_builder_order(
+        self, symbol_code, px, qty, builder, builder_fee_rate, side="BUY", ord_type="LIMIT",
+        tif="GTC", reduce_only_option=None, trigger_px=None, trigger_type=None,
+        slippage_pct=None, cl_ord_id=None, parent_ord_id=None, nonce=None,
+        expiry_after=None, vault_address=None,
+    ):
+        order = _sdk_order(symbol_code, px, qty, side, ord_type, tif, reduce_only_option,
+                           trigger_px, trigger_type, slippage_pct, cl_ord_id, parent_ord_id)
+        action_order = _action_order(order, "reduceOnlyOption")
+        return self._agent_request(
+            {"type": "placeBuilderOrder", "order": action_order, "builder": builder,
+             "builderFeeRate": str(builder_fee_rate)},
+            protobuf.place_builder_order(order, builder, builder_fee_rate), nonce, expiry_after, vault_address,
+        )
+
+    def place_builder_bracket_order(self, orders, builder, builder_fee_rate, nonce=None, expiry_after=None, vault_address=None):
+        return self._agent_request(
+            {"type": "placeBuilderBracketOrder", "orders": [_action_order(order, "reduceOnlyOption") for order in orders],
+             "builder": builder, "builderFeeRate": str(builder_fee_rate)},
+            protobuf.place_builder_bracket_order(orders, builder, builder_fee_rate),
+            nonce, expiry_after, vault_address,
         )
 
     def replace_order(
@@ -481,3 +548,13 @@ def _action_order(order, reduce_only_key):
     _optional(action_order, "clOrdId", order.get("cl_ord_id"))
     _optional(action_order, "parentOrdId", order.get("parent_ord_id"))
     return action_order
+
+
+def _sdk_order(symbol_code, px, qty, side, ord_type, tif, reduce_only_option, trigger_px,
+               trigger_type, slippage_pct, cl_ord_id, parent_ord_id):
+    return {
+        "symbol_code": symbol_code, "px": px, "qty": qty, "side": side,
+        "ord_type": ord_type, "tif": tif, "reduce_only_option": reduce_only_option,
+        "trigger_px": trigger_px, "trigger_type": trigger_type,
+        "slippage_pct": slippage_pct, "cl_ord_id": cl_ord_id, "parent_ord_id": parent_ord_id,
+    }

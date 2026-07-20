@@ -154,6 +154,21 @@ class ProtobufTests(unittest.TestCase):
 
         self.assertEqual(actual, expected)
 
+    def test_builder_order_serialization_uses_builder_fields(self):
+        from afx.utils import protobuf
+        from afx.protos import dex_pb2
+
+        actual = protobuf.place_builder_order(
+            {"symbol_code": 1, "px": "50000", "qty": "0.001", "ord_type": "LIMIT", "side": "BUY", "tif": "GTC"},
+            "0x0000000000000000000000000000000000000001", "0.0002",
+        )
+        expected = dex_pb2.MsgPlaceBuilderOrder(
+            symbol_code=1, ord_px="50000", ord_qty="0.001", ord_type=dex_pb2.LIMIT,
+            ord_side=dex_pb2.BUY, time_in_force=dex_pb2.GTC,
+            builder_addr="0x0000000000000000000000000000000000000001", builder_fee_rate="0.0002",
+        ).SerializeToString()
+        self.assertEqual(actual, expected)
+
     def test_vault_deposit_serialization_includes_vault_address(self):
         from afx.utils import protobuf
         from afx.protos import dex_pb2
