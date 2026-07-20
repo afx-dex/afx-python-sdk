@@ -42,12 +42,32 @@ class InfoClient:
             },
         )
 
-    def get_orders(self, user_addr=None, symbol=None, status=None):
+    def get_builder_agents(
+        self,
+        builder,
+        wallet=None,
+        agent=None,
+        approve_state="APPROVED",
+        include_expired=False,
+        page=None,
+        page_size=None,
+    ):
+        params = {"builder": builder, "approveState": approve_state, "includeExpired": include_expired}
+        _optional(params, "wallet", wallet)
+        _optional(params, "agent", agent)
+        _optional(params, "page", page)
+        _optional(params, "pageSize", page_size)
+        return self._transport.get("/info/builder/agents", params)
+
+    def get_orders(self, user_addr=None, symbol=None, status=None, client_order_id=None, page=None, page_size=None):
         params = {"userAddr": self._user_addr(user_addr)}
         if symbol is not None:
             params["symbol"] = symbol
         if status is not None:
             params["status"] = status
+        _optional(params, "clientOrderId", client_order_id)
+        _optional(params, "page", page)
+        _optional(params, "pageSize", page_size)
         return self._transport.get("/info/order/states", params)
 
     def get_positions(self, user_addr=None):

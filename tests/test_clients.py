@@ -287,6 +287,39 @@ class ClientTests(unittest.TestCase):
         )
         self.assertIn("signature", body)
 
+    def test_builder_actions_and_query_use_server_contracts(self):
+        from afx import AfxClient
+
+        client = AfxClient.from_env(testnet=True, transport=self.transport)
+        client.exchange.register_builder("unit-builder", nonce=11, expiry_after=22)
+        _, body = self.transport.post_calls[-1]
+        self.assertEqual(body["action"], {"type": "registerBuilder", "name": "unit-builder", "dexChain": "Testnet"})
+
+        client.exchange.approve_agent_to_builder(
+            self.master_address, "0.0002", 3600, agent_address=self.agent_address, nonce=12, expiry_after=23
+        )
+        _, body = self.transport.post_calls[-1]
+        self.assertEqual(body["action"]["type"], "approveAgentToBuilder")
+        self.assertEqual(body["action"]["maxFeeRate"], "0.0002")
+
+        client.info.get_builder_agents(self.master_address, include_expired=True, page=1, page_size=20)
+        self.assertEqual(self.transport.get_calls[-1], (
+            "/info/builder/agents", {"builder": self.master_address, "approveState": "APPROVED", "includeExpired": True, "page": 1, "pageSize": 20}
+        ))
+
+    def test_place_builder_order_builds_l1_request(self):
+        from afx import AfxClient
+
+        client = AfxClient.from_env(testnet=True, transport=self.transport)
+        client.exchange.place_builder_order(
+            symbol_code=1, px="50000", qty="0.001", builder=self.master_address,
+            builder_fee_rate="0.0002", nonce=13,
+        )
+        _, body = self.transport.post_calls[-1]
+        self.assertEqual(body["action"]["type"], "placeBuilderOrder")
+        self.assertEqual(body["action"]["builder"], self.master_address)
+        self.assertEqual(body["action"]["builderFeeRate"], "0.0002")
+
     def test_withdraw_includes_withdraw_sequence_in_action_and_eip712(self):
         from afx import AfxClient
 

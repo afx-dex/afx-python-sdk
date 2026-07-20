@@ -80,6 +80,42 @@ def place_bracket_order(orders):
     return message.SerializeToString()
 
 
+def place_builder_order(order, builder, builder_fee_rate):
+    return _builder_order_message(order, builder, builder_fee_rate).SerializeToString()
+
+
+def place_builder_bracket_order(orders, builder, builder_fee_rate):
+    if len(orders) not in (2, 3):
+        raise ValueError("place_builder_bracket_order requires 2 or 3 orders")
+
+    message = dex_pb2.MsgPlaceBuilderBracketOrder(
+        main_order=_builder_order_message(orders[0], builder, builder_fee_rate)
+    )
+    for order in orders[1:]:
+        reduce_only = _enum(
+            REDUCE_ONLY_OPTION,
+            order.get("reduce_only_option"),
+            "reduce_only_option",
+        )
+        if reduce_only == dex_pb2.TP_FROM_POSITION:
+            if message.HasField("take_profit_order"):
+                raise ValueError("place_builder_bracket_order accepts only one take profit order")
+            message.take_profit_order.CopyFrom(
+                _builder_order_message(order, builder, builder_fee_rate)
+            )
+        elif reduce_only == dex_pb2.SL_FROM_POSITION:
+            if message.HasField("stop_loss_order"):
+                raise ValueError("place_builder_bracket_order accepts only one stop loss order")
+            message.stop_loss_order.CopyFrom(
+                _builder_order_message(order, builder, builder_fee_rate)
+            )
+        else:
+            raise ValueError(
+                "bracket child reduce_only_option must be TP_FROM_POSITION or SL_FROM_POSITION"
+            )
+    return message.SerializeToString()
+
+
 def cancel_orders(cancels):
     message = dex_pb2.MsgCancelOrders(
         orders=[_cancel_order(cancel) for cancel in cancels]
@@ -142,6 +178,13 @@ def _place_order(order):
 def _replace_order(order):
     message = _order_message(dex_pb2.MsgReplaceOrder, order)
     _set_optional_int(message, "ord_id", order.get("ord_id"))
+    return message
+
+
+def _builder_order_message(order, builder, builder_fee_rate):
+    message = _order_message(dex_pb2.MsgPlaceBuilderOrder, order)
+    message.builder_addr = builder
+    message.builder_fee_rate = str(builder_fee_rate)
     return message
 
 

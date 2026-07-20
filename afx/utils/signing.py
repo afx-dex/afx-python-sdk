@@ -26,6 +26,29 @@ APPROVE_AGENT_TYPE = [
     {"name": "expiryAfter", "type": "uint64"},
 ]
 
+REGISTER_BUILDER_TYPE = [
+    {"name": "dexChain", "type": "string"},
+    {"name": "name", "type": "string"},
+    {"name": "nonce", "type": "uint64"},
+    {"name": "expiryAfter", "type": "uint64"},
+]
+
+APPROVE_AGENT_TO_BUILDER_TYPE = [
+    {"name": "dexChain", "type": "string"},
+    {"name": "agentAddress", "type": "address"},
+    {"name": "builderAddress", "type": "address"},
+    {"name": "maxFeeRate", "type": "string"},
+    {"name": "validitySeconds", "type": "uint64"},
+    {"name": "nonce", "type": "uint64"},
+    {"name": "expiryAfter", "type": "uint64"},
+]
+
+REVOKE_AGENT_TO_BUILDER_TYPE = [
+    {"name": "dexChain", "type": "string"},
+    {"name": "nonce", "type": "uint64"},
+    {"name": "expiryAfter", "type": "uint64"},
+]
+
 WITHDRAW_TYPE = [
     {"name": "dexChain", "type": "string"},
     {"name": "destination", "type": "address"},
